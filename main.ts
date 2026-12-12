@@ -12,16 +12,31 @@ const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 const raw = readFileSync(join(repoDir, 'POSTS.json'), 'utf8');
 const parsed = JSON.parse(raw);
 
-if (!Array.isArray(parsed.posts)) {
-  console.error('POSTS.json must hold a "posts" list');
+if (!Array.isArray(parsed.posts) || parsed.posts.length < 1 || parsed.posts.length > 4) {
+  console.error('POSTS.json must hold a "posts" list of 1 to 4 addresses');
   process.exit(1);
 }
 
+const seen = new Set();
+let handle = null;
 for (const post of parsed.posts) {
-  if (typeof post !== 'string' || !post.startsWith('https://x.com/')) {
+  const match = typeof post === 'string'
+    ? post.match(/^https:\/\/x\.com\/([A-Za-z0-9_]+)\/status\/(\d+)$/)
+    : null;
+  if (!match) {
     console.error(`not an X post address: ${String(post)}`);
     process.exit(1);
   }
+  if (handle === null) handle = match[1].toLowerCase();
+  if (match[1].toLowerCase() !== handle) {
+    console.error(`posts must all come from one X account: ${post}`);
+    process.exit(1);
+  }
+  if (seen.has(match[2])) {
+    console.error(`duplicate post: ${post}`);
+    process.exit(1);
+  }
+  seen.add(match[2]);
 }
 
 mkdirSync(outputDir, { recursive: true });
